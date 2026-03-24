@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Агрегатные состояния вещества</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg: #050810;
+    --bg2: #080d1a;
+    --solid-color: #3a7bd5;
+    --solid-glow: #1a4fa0;
+    --liquid-color: #00c9b1;
+    --liquid-glow: #007a6a;
+    --gas-color: #9b59f5;
+    --gas-glow: #5b22b8;
+    --plasma-color: #ff7b00;
+    --plasma-glow: #c04400;
+    --text: #c8d8f0;
+    --text-dim: #5a7090;
+    --grid-line: rgba(255,255,255,0.03);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    font-weight: 300;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* Custom cursor */
+  .cursor {
+    position: fixed; width: 8px; height: 8px;
+    background: #fff; border-radius: 50%;
+    pointer-events: none; z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: transform 0.1s, opacity 0.2s;
+    mix-blend-mode: difference;
+  }
+  .cursor-ring {
+    position: fixed; width: 32px; height: 32px;
+    border: 1px solid rgba(255,255,255,0.4); border-radius: 50%;
+    pointer-events: none; z-index: 9998;
+    transform: translate(-50%, -50%);
+    transition: transform 0.25s ease, width 0.25s, height 0.25s, border-color 0.3s;
+  }
+
+  /* Scanlines overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 10000;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+  }
+
+  /* Grid background */
+  .grid-bg {
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+  }
+
+  /* Hero */
+  .hero {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 2rem;
+    overflow: hidden;
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0; height: 200px;
+    background: linear-gradient(transparent, var(--bg));
+    pointer-events: none;
+  }
+
+  .hero-glow {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 600px; height: 600px;
+    background: radial-gradient(ellipse, rgba(58,123,213,0.08) 0%, transparent 70%);
+    border-radius: 50%;
+    animation: heroPulse 4s ease-in-out infinite;
+  }
+
+  @keyframes heroPulse {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; }
+    50% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+  }
+
+  .hero-tag {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem; letter-spacing: 0.35em;
+    color: var(--solid-color);
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    opacity: 0; animation: fadeUp 0.8s 0.3s forwards;
+  }
+
+  .hero-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(2rem, 6vw, 5rem);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.5rem;
+    opacity: 0; animation: fadeUp 0.8s 0.5s forwards;
+  }
+
+  .hero-title span {
+    display: block;
+    background: linear-gradient(135deg, #3a7bd5 0%, #00c9b1 35%, #9b59f5 65%, #ff7b00 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-desc {
+    max-width: 560px;
+    font-size: 1rem; line-height: 1.8;
+    color: var(--text-dim);
+    margin-bottom: 3rem;
+    opacity: 0; animation: fadeUp 0.8s 0.7s forwards;
+  }
+
+  .scroll-hint {
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    font-family: 'Orbitron', monospace; font-size: 0.6rem;
+    letter-spacing: 0.2em; color: var(--text-dim);
+    opacity: 0; animation: fadeUp 0.8s 1s forwards;
+  }
+
+  .scroll-line {
+    width: 1px; height: 60px;
+    background: linear-gradient(var(--text-dim), transparent);
+    animation: scrollPulse 2s ease-in-out infinite;
+  }
+
+  @keyframes scrollPulse {
+    0%, 100% { opacity: 0.4; transform: scaleY(1); }
+    50% { opacity: 1; transform: scaleY(1.1); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Main content */
+  main { position: relative; z-index: 1; }
+
+  /* State sections */
+  .state-section {
+    position: relative;
+    padding: 8rem 2rem;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transform: translateY(60px);
+    transition: opacity 0.9s cubic-bezier(0.16,1,0.3,1), transform 0.9s cubic-bezier(0.16,1,0.3,1);
+  }
+
+  .state-section.visible {
+    opacity: 1; transform: translateY(0);
+  }
+
+  .state-section::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 60% 50% at var(--glow-x, 50%) 50%, var(--accent-glow), transparent);
+    pointer-events: none;
+  }
+
+  .state-section.solid   { --accent: var(--solid-color);  --accent-glow: rgba(58,123,213,0.05);  --glow-x: 70%; }
+  .state-section.liquid  { --accent: var(--liquid-color); --accent-glow: rgba(0,201,177,0.05);   --glow-x: 30%; }
+  .state-section.gas     { --accent: var(--gas-color);    --accent-glow: rgba(155,89,245,0.05);  --glow-x: 70%; }
+  .state-section.plasma  { --accent: var(--plasma-color); --accent-glow: rgba(255,123,0,0.05);   --glow-x: 30%; }
+
+  .state-inner {
+    max-width: 1200px; width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem; align-items: center;
+  }
+
+  .state-section.liquid .state-inner,
+  .state-section.plasma .state-inner {
+    direction: rtl;
+  }
+  .state-section.liquid .state-info,
+  .state-section.plasma .state-info {
+    direction: ltr;
+  }
+
+  /* Info side */
+  .state-info {}
+
+  .state-number {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.6rem; letter-spacing: 0.3em;
+    color: var(--accent);
+    margin-bottom: 0.75rem;
+    opacity: 0.7;
+  }
+
+  .state-name {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+    margin-bottom: 1rem;
+    text-shadow: 0 0 40px var(--accent);
+    line-height: 1;
+  }
+
+  .state-divider {
+    width: 60px; height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    margin-bottom: 1.5rem;
+  }
+
+  .state-desc {
+    font-size: 0.95rem; line-height: 1.9;
+    color: var(--text);
+    margin-bottom: 2rem;
+  }
+
+  .state-props {
+    display: flex; flex-direction: column; gap: 0.6rem;
+  }
+
+  .prop-row {
+    display: flex; align-items: center; gap: 1rem;
+    font-size: 0.8rem;
+  }
+
+  .prop-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.6rem; letter-spacing: 0.15em;
+    color: var(--accent); opacity: 0.7;
+    min-width: 100px;
+    text-transform: uppercase;
+  }
+
+  .prop-bar-wrap {
+    flex: 1; height: 3px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 2px; overflow: hidden;
+  }
+
+  .prop-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    border-radius: 2px;
+    transition: width 1s 0.3s ease;
+  }
+
+  .prop-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem; color: var(--text-dim);
+    min-width: 50px; text-align: right;
+  }
+
+  /* Canvas wrapper */
+  .canvas-wrap {
+    position: relative;
+    width: 100%; aspect-ratio: 1;
+    max-width: 460px;
+    margin: 0 auto;
+  }
+
+  .canvas-frame {
+    position: absolute; inset: 0;
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 20px;
+    background: rgba(255,255,255,0.02);
+    backdrop-filter: blur(4px);
+    overflow: hidden;
+  }
+
+  .canvas-frame::before {
+    content: '';
+    position: absolute; inset: 0;
+    border-radius: 20px;
+    box-shadow: inset 0 0 60px rgba(0,0,0,0.5);
+    pointer-events: none; z-index: 2;
+  }
+
+  .canvas-corner {
+    position: absolute; width: 20px; height: 20px;
+    z-index: 3;
+  }
+  .canvas-corner::before, .canvas-corner::after {
+    content: ''; position: absolute;
+    background: var(--accent);
+  }
+  .canvas-corner::before { width: 2px; height: 20px; }
+  .canvas-corner::after  { width: 20px; height: 2px; }
+  .canvas-corner.tl { top: 12px; left: 12px; }
+  .canvas-corner.tr { top: 12px; right: 12px; transform: scaleX(-1); }
+  .canvas-corner.bl { bottom: 12px; left: 12px; transform: scaleY(-1); }
+  .canvas-corner.br { bottom: 12px; right: 12px; transform: scale(-1); }
+
+  .state-canvas {
+    display: block; width: 100%; height: 100%; border-radius: 20px;
+  }
+
+  .canvas-label {
+    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+    font-family: 'Orbitron', monospace; font-size: 0.55rem;
+    letter-spacing: 0.3em; color: var(--accent); opacity: 0.5;
+    z-index: 3; white-space: nowrap;
+  }
+
+  /* Separator */
+  .sep {
+    position: relative; z-index: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+    margin: 0 4rem;
+  }
+
+  /* Footer */
+  footer {
+    position: relative; z-index: 1;
+    padding: 4rem 2rem 3rem;
+    text-align: center;
+    border-top: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .footer-logo {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem; letter-spacing: 0.4em;
+    color: var(--text-dim); margin-bottom: 1rem;
+  }
+
+  .footer-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.1rem; font-weight: 700;
+    background: linear-gradient(90deg, var(--solid-color), var(--liquid-color));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.5rem;
+  }
+
+  .footer-desc {
+    font-size: 0.8rem; color: var(--text-dim); line-height: 1.8;
+    margin-bottom: 2rem;
+  }
+
+  .footer-tags {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem;
+  }
+
+  .footer-tag {
+    padding: 0.3rem 0.9rem;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 100px;
+    font-family: 'Orbitron', monospace; font-size: 0.55rem;
+    letter-spacing: 0.15em; color: var(--text-dim);
+  }
+
+  .footer-copy {
+    margin-top: 2.5rem;
+    font-size: 0.75rem; color: var(--text-dim); opacity: 0.4;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .state-inner { grid-template-columns: 1fr; gap: 2rem; }
+    .state-section.liquid .state-inner,
+    .state-section.plasma .state-inner { direction: ltr; }
+    .canvas-wrap { max-width: 320px; }
+    .state-section { padding: 4rem 1.2rem; }
+    .sep { margin: 0 1.2rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div class="grid-bg"></div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-glow"></div>
+  <p class="hero-tag">// Физика &nbsp;·&nbsp; Молекулярная модель &nbsp;·&nbsp; Интерактив</p>
+  <h1 class="hero-title">
+    Агрегатные
+    <span>состояния</span>
+    вещества
+  </h1>
+  <p class="hero-desc">
+    Исследуйте четыре фундаментальных состояния материи. Каждый блок содержит 
+    интерактивную 3D-модель молекулярной структуры, реализованную на WebGL.
+  </p>
+  <div class="scroll-hint">
+    <div class="scroll-line"></div>
+    <span>SCROLL</span>
+  </div>
+</section>
+
+<!-- SOLID -->
+<section class="state-section solid" data-state="solid">
+  <div class="state-inner">
+    <div class="state-info">
+      <div class="state-number">// СОСТОЯНИЕ 01</div>
+      <h2 class="state-name">Твёрдое тело</h2>
+      <div class="state-divider"></div>
+      <p class="state-desc">
+        В твёрдом теле частицы расположены в строгом порядке — кристаллической решётке. 
+        Они не перемещаются, а лишь совершают тепловые колебания около положений равновесия. 
+        Межмолекулярные силы здесь максимальны, что обеспечивает сохранение формы и объёма.
+        Кристаллическая структура задаёт анизотропию физических свойств.
+      </p>
+      <div class="state-props">
+        <div class="prop-row">
+          <span class="prop-label">Порядок</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:95%"></div></div>
+          <span class="prop-value">95%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Подвижность</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:5%"></div></div>
+          <span class="prop-value">5%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Плотность</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:90%"></div></div>
+          <span class="prop-value">90%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Энергия</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:15%"></div></div>
+          <span class="prop-value">15%</span>
+        </div>
+      </div>
+    </div>
+    <div class="canvas-wrap">
+      <div class="canvas-frame">
+        <canvas class="state-canvas" id="canvas-solid"></canvas>
+        <div class="canvas-corner tl"></div>
+        <div class="canvas-corner tr"></div>
+        <div class="canvas-corner bl"></div>
+        <div class="canvas-corner br"></div>
+        <div class="canvas-label">КРИСТАЛЛИЧЕСКАЯ РЕШЁТКА</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<!-- LIQUID -->
+<section class="state-section liquid" data-state="liquid">
+  <div class="state-inner">
+    <div class="state-info">
+      <div class="state-number">// СОСТОЯНИЕ 02</div>
+      <h2 class="state-name">Жидкость</h2>
+      <div class="state-divider"></div>
+      <p class="state-desc">
+        Жидкость занимает промежуточное положение между твёрдым телом и газом. 
+        Частицы сохраняют ближний порядок, но способны к диффузии — перескакивают 
+        с места на место, преодолевая потенциальные барьеры. Жидкость сохраняет 
+        объём, но принимает форму сосуда. Поверхностное натяжение определяется 
+        когезионными силами между молекулами.
+      </p>
+      <div class="state-props">
+        <div class="prop-row">
+          <span class="prop-label">Порядок</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:35%"></div></div>
+          <span class="prop-value">35%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Подвижность</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:55%"></div></div>
+          <span class="prop-value">55%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Плотность</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:80%"></div></div>
+          <span class="prop-value">80%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Энергия</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:40%"></div></div>
+          <span class="prop-value">40%</span>
+        </div>
+      </div>
+    </div>
+    <div class="canvas-wrap">
+      <div class="canvas-frame">
+        <canvas class="state-canvas" id="canvas-liquid"></canvas>
+        <div class="canvas-corner tl"></div>
+        <div class="canvas-corner tr"></div>
+        <div class="canvas-corner bl"></div>
+        <div class="canvas-corner br"></div>
+        <div class="canvas-label">МОЛЕКУЛЯРНАЯ ДИНАМИКА</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<!-- GAS -->
+<section class="state-section gas" data-state="gas">
+  <div class="state-inner">
+    <div class="state-info">
+      <div class="state-number">// СОСТОЯНИЕ 03</div>
+      <h2 class="state-name">Газ</h2>
+      <div class="state-divider"></div>
+      <p class="state-desc">
+        В газовой фазе частицы практически не взаимодействуют между собой 
+        и движутся хаотично с большими скоростями (закон Максвелла–Больцмана). 
+        Расстояния между молекулами на несколько порядков превышают их размеры. 
+        Газ не имеет собственной формы и объёма, заполняет весь доступный объём. 
+        Давление создаётся ударами молекул о стенки сосуда.
+      </p>
+      <div class="state-props">
+        <div class="prop-row">
+          <span class="prop-label">Порядок</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:3%"></div></div>
+          <span class="prop-value">3%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Подвижность</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:85%"></div></div>
+          <span class="prop-value">85%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Плотность</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:10%"></div></div>
+          <span class="prop-value">10%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Энергия</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:65%"></div></div>
+          <span class="prop-value">65%</span>
+        </div>
+      </div>
+    </div>
+    <div class="canvas-wrap">
+      <div class="canvas-frame">
+        <canvas class="state-canvas" id="canvas-gas"></canvas>
+        <div class="canvas-corner tl"></div>
+        <div class="canvas-corner tr"></div>
+        <div class="canvas-corner bl"></div>
+        <div class="canvas-corner br"></div>
+        <div class="canvas-label">БРОУНОВСКОЕ ДВИЖЕНИЕ</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="sep"></div>
+
+<!-- PLASMA -->
+<section class="state-section plasma" data-state="plasma">
+  <div class="state-inner">
+    <div class="state-info">
+      <div class="state-number">// СОСТОЯНИЕ 04</div>
+      <h2 class="state-name">Плазма</h2>
+      <div class="state-divider"></div>
+      <p class="state-desc">
+        Плазма — четвёртое и наиболее распространённое состояние вещества во Вселенной. 
+        При сверхвысоких температурах атомы теряют электроны, образуя смесь ионов и 
+        свободных электронов. Плазма электропроводна, реагирует на электромагнитные поля 
+        и излучает свет. Именно в этом состоянии находятся звёзды, молнии и солнечный ветер.
+      </p>
+      <div class="state-props">
+        <div class="prop-row">
+          <span class="prop-label">Порядок</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:2%"></div></div>
+          <span class="prop-value">2%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Подвижность</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:98%"></div></div>
+          <span class="prop-value">98%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Плотность</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:5%"></div></div>
+          <span class="prop-value">5%</span>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Энергия</span>
+          <div class="prop-bar-wrap"><div class="prop-bar" style="width:99%"></div></div>
+          <span class="prop-value">99%</span>
+        </div>
+      </div>
+    </div>
+    <div class="canvas-wrap">
+      <div class="canvas-frame">
+        <canvas class="state-canvas" id="canvas-plasma"></canvas>
+        <div class="canvas-corner tl"></div>
+        <div class="canvas-corner tr"></div>
+        <div class="canvas-corner bl"></div>
+        <div class="canvas-corner br"></div>
+        <div class="canvas-label">ИОНИЗИРОВАННЫЙ ГАЗ</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">// MATTER.SCIENCE &nbsp;·&nbsp; 2025</div>
+  <div class="footer-name">Молекулярная визуализация</div>
+  <p class="footer-desc">
+    Интерактивный образовательный проект<br>
+    3D-моделирование: Three.js &nbsp;·&nbsp; Дизайн: CSS / WebGL &nbsp;·&nbsp; Анимации: requestAnimationFrame
+  </p>
+  <div class="footer-tags">
+    <span class="footer-tag">ФИЗИКА</span>
+    <span class="footer-tag">МОЛЕКУЛЯРНАЯ ДИНАМИКА</span>
+    <span class="footer-tag">THREE.JS</span>
+    <span class="footer-tag">WEBGL</span>
+    <span class="footer-tag">АГРЕГАТНЫЕ СОСТОЯНИЯ</span>
+    <span class="footer-tag">ИНТЕРАКТИВ</span>
+  </div>
+  <p class="footer-copy">Создано с использованием Web-технологий · Все 3D-симуляции работают в реальном времени</p>
+</footer>
+
+<script>
+/* ========================
+   CURSOR
+======================== */
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursorRing');
+let mx = 0, my = 0;
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cursor.style.left = mx + 'px';
+  cursor.style.top  = my + 'px';
+  ring.style.left   = mx + 'px';
+  ring.style.top    = my + 'px';
+});
+
+/* ========================
+   SCROLL REVEAL
+======================== */
+const sections = document.querySelectorAll('.state-section');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) e.target.classList.add('visible');
+  });
+}, { threshold: 0.15 });
+sections.forEach(s => observer.observe(s));
+
+/* ========================
+   THREE.JS HELPERS
+======================== */
+function makeRenderer(canvas) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  r.setSize(w, h, false);
+  return r;
+}
+
+function makeCamera(canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const cam = new THREE.PerspectiveCamera(60, w / h, 0.1, 100);
+  cam.position.set(0, 0, 8);
+  return cam;
+}
+
+function onResize(canvas, renderer, camera) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+/* ========================
+   1. SOLID – crystal lattice
+======================== */
+(function initSolid() {
+  const canvas = document.getElementById('canvas-solid');
+  const renderer = makeRenderer(canvas);
+  const scene = new THREE.Scene();
+  const camera = makeCamera(canvas);
+  window.addEventListener('resize', () => onResize(canvas, renderer, camera));
+
+  const N = 5; const spacing = 1.4;
+  const atoms = [];
+  const basePositions = [];
+  const geo = new THREE.SphereGeometry(0.22, 12, 12);
+
+  // Glow material + core material
+  const mat = new THREE.MeshPhongMaterial({
+    color: 0x3a7bd5, emissive: 0x1a4fa0,
+    shininess: 80, transparent: true, opacity: 0.95
+  });
+
+  for (let x = 0; x < N; x++)
+  for (let y = 0; y < N; y++)
+  for (let z = 0; z < N; z++) {
+    const mesh = new THREE.Mesh(geo, mat);
+    const bx = (x - (N-1)/2) * spacing;
+    const by = (y - (N-1)/2) * spacing;
+    const bz = (z - (N-1)/2) * spacing;
+    mesh.position.set(bx, by, bz);
+    scene.add(mesh);
+    atoms.push(mesh);
+    basePositions.push(new THREE.Vector3(bx, by, bz));
+  }
+
+  // Bonds
+  const bondMat = new THREE.LineBasicMaterial({ color: 0x1a4fa0, transparent: true, opacity: 0.25 });
+  const bondGroup = new THREE.Group();
+  scene.add(bondGroup);
+
+  function makeBond(a, b) {
+    const pts = [a.clone(), b.clone()];
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    return new THREE.Line(g, bondMat);
+  }
+
+  const bonds = [];
+  for (let i = 0; i < atoms.length; i++) {
+    for (let j = i+1; j < atoms.length; j++) {
+      if (basePositions[i].distanceTo(basePositions[j]) < spacing * 1.1) {
+        const line = makeBond(basePositions[i], basePositions[j]);
+        bondGroup.add(line);
+        bonds.push({ line, i, j });
+      }
+    }
+  }
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0x223355, 0.8));
+  const pLight = new THREE.PointLight(0x3a7bd5, 3, 20);
+  pLight.position.set(3, 3, 3);
+  scene.add(pLight);
+  const pLight2 = new THREE.PointLight(0x1a9fff, 1.5, 20);
+  pLight2.position.set(-3, -2, 2);
+  scene.add(pLight2);
+
+  let t = 0;
+  const group = new THREE.Group();
+  scene.add(group);
+
+  function animate() {
+    requestAnimationFrame(animate);
+    t += 0.012;
+    // vibrate
+    atoms.forEach((atom, idx) => {
+      const amp = 0.07;
+      const f = idx * 1.3;
+      atom.position.set(
+        basePositions[idx].x + Math.sin(t * 3.1 + f) * amp,
+        basePositions[idx].y + Math.cos(t * 2.7 + f * 1.2) * amp,
+        basePositions[idx].z + Math.sin(t * 2.4 + f * 0.8) * amp
+      );
+    });
+    // update bond positions
+    bonds.forEach(({ line, i, j }) => {
+      const pos = line.geometry.attributes.position;
+      pos.setXYZ(0, atoms[i].position.x, atoms[i].position.y, atoms[i].position.z);
+      pos.setXYZ(1, atoms[j].position.x, atoms[j].position.y, atoms[j].position.z);
+      pos.needsUpdate = true;
+    });
+    // slow rotation
+    scene.rotation.y = Math.sin(t * 0.18) * 0.4 + t * 0.04;
+    scene.rotation.x = Math.sin(t * 0.13) * 0.15;
+
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+/* ========================
+   2. LIQUID – dense flowing particles
+======================== */
+(function initLiquid() {
+  const canvas = document.getElementById('canvas-liquid');
+  const renderer = makeRenderer(canvas);
+  const scene = new THREE.Scene();
+  const camera = makeCamera(canvas);
+  window.addEventListener('resize', () => onResize(canvas, renderer, camera));
+
+  const NUM = 80;
+  const COLOR = 0x00c9b1;
+  const EMISSIVE = 0x007a6a;
+  const RADIUS = 3.2;
+
+  const geo = new THREE.SphereGeometry(0.18, 8, 8);
+  const mat = new THREE.MeshPhongMaterial({ color: COLOR, emissive: EMISSIVE, shininess: 120 });
+
+  const particles = [];
+  for (let i = 0; i < NUM; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    const phi = Math.random() * Math.PI * 2;
+    const theta = Math.acos(2 * Math.random() - 1);
+    const r = Math.cbrt(Math.random()) * RADIUS;
+    m.position.set(
+      r * Math.sin(theta) * Math.cos(phi),
+      r * Math.sin(theta) * Math.sin(phi),
+      r * Math.cos(theta)
+    );
+    scene.add(m);
+    particles.push({
+      mesh: m,
+      target: m.position.clone(),
+      vel: new THREE.Vector3((Math.random()-0.5)*0.02, (Math.random()-0.5)*0.02, (Math.random()-0.5)*0.02),
+      phase: Math.random() * Math.PI * 2,
+      jumpTimer: Math.random() * 120,
+      jumpInterval: 60 + Math.random() * 120
+    });
+  }
+
+  // Sphere wireframe container
+  const sphereGeo = new THREE.SphereGeometry(RADIUS + 0.3, 24, 16);
+  const sphereMat = new THREE.MeshBasicMaterial({ color: 0x00c9b1, wireframe: true, transparent: true, opacity: 0.04 });
+  scene.add(new THREE.Mesh(sphereGeo, sphereMat));
+
+  scene.add(new THREE.AmbientLight(0x112233, 0.7));
+  const pL = new THREE.PointLight(0x00ffcc, 4, 20);
+  pL.position.set(2, 4, 3);
+  scene.add(pL);
+  const pL2 = new THREE.PointLight(0x0066aa, 2, 15);
+  pL2.position.set(-3, -2, 1);
+  scene.add(pL2);
+
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    t++;
+
+    particles.forEach((p) => {
+      p.jumpTimer--;
+      if (p.jumpTimer <= 0) {
+        p.jumpTimer = p.jumpInterval;
+        // pick new target inside sphere
+        const phi = Math.random() * Math.PI * 2;
+        const theta = Math.acos(2 * Math.random() - 1);
+        const r = Math.cbrt(Math.random()) * RADIUS;
+        p.target.set(
+          r * Math.sin(theta) * Math.cos(phi),
+          r * Math.sin(theta) * Math.sin(phi),
+          r * Math.cos(theta)
+        );
+      }
+      // lerp toward target + small drift
+      p.mesh.position.lerp(p.target, 0.018);
+      p.mesh.position.x += Math.sin(t * 0.03 + p.phase) * 0.008;
+      p.mesh.position.y += Math.cos(t * 0.025 + p.phase * 1.3) * 0.008;
+    });
+
+    scene.rotation.y += 0.004;
+    scene.rotation.x = Math.sin(t * 0.007) * 0.2;
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+/* ========================
+   3. GAS – chaotic particles in sphere
+======================== */
+(function initGas() {
+  const canvas = document.getElementById('canvas-gas');
+  const renderer = makeRenderer(canvas);
+  const scene = new THREE.Scene();
+  const camera = makeCamera(canvas);
+  camera.position.z = 9;
+  window.addEventListener('resize', () => onResize(canvas, renderer, camera));
+
+  const NUM = 55;
+  const SPHERE_R = 3.8;
+  const COLOR = 0x9b59f5;
+
+  const geo = new THREE.SphereGeometry(0.12, 8, 8);
+  const mat = new THREE.MeshPhongMaterial({ color: COLOR, emissive: 0x5b22b8, shininess: 100 });
+
+  const particles = [];
+  for (let i = 0; i < NUM; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    const phi = Math.random() * Math.PI * 2;
+    const theta = Math.acos(2 * Math.random() - 1);
+    const r = Math.random() * SPHERE_R;
+    m.position.set(
+      r * Math.sin(theta) * Math.cos(phi),
+      r * Math.sin(theta) * Math.sin(phi),
+      r * Math.cos(theta)
+    );
+    const speed = 0.04 + Math.random() * 0.06;
+    const vel = new THREE.Vector3(
+      (Math.random()-0.5) * speed,
+      (Math.random()-0.5) * speed,
+      (Math.random()-0.5) * speed
+    );
+    particles.push({ mesh: m, vel });
+    scene.add(m);
+  }
+
+  // Transparent bounding sphere
+  const sphereGeo = new THREE.SphereGeometry(SPHERE_R, 32, 24);
+  const sphereMat = new THREE.MeshPhongMaterial({
+    color: 0x9b59f5, transparent: true, opacity: 0.04,
+    side: THREE.BackSide
+  });
+  const sphereWire = new THREE.Mesh(
+    new THREE.SphereGeometry(SPHERE_R, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0x9b59f5, wireframe: true, transparent: true, opacity: 0.07 })
+  );
+  scene.add(new THREE.Mesh(sphereGeo, sphereMat));
+  scene.add(sphereWire);
+
+  scene.add(new THREE.AmbientLight(0x221133, 0.6));
+  const pL = new THREE.PointLight(0xaa44ff, 4, 20);
+  pL.position.set(2, 3, 4);
+  scene.add(pL);
+  const pL2 = new THREE.PointLight(0x4400cc, 2, 15);
+  pL2.position.set(-3, -2, -1);
+  scene.add(pL2);
+
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    t++;
+    particles.forEach(p => {
+      p.mesh.position.add(p.vel);
+      // bounce off sphere
+      if (p.mesh.position.length() > SPHERE_R) {
+        p.mesh.position.normalize().multiplyScalar(SPHERE_R * 0.98);
+        const n = p.mesh.position.clone().normalize();
+        p.vel.reflect(n);
+        // slight randomize on bounce
+        p.vel.x += (Math.random()-0.5) * 0.01;
+        p.vel.y += (Math.random()-0.5) * 0.01;
+        p.vel.z += (Math.random()-0.5) * 0.01;
+      }
+    });
+    scene.rotation.y += 0.003;
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+/* ========================
+   4. PLASMA – ions + fast electrons
+======================== */
+(function initPlasma() {
+  const canvas = document.getElementById('canvas-plasma');
+  const renderer = makeRenderer(canvas);
+  const scene = new THREE.Scene();
+  const camera = makeCamera(canvas);
+  camera.position.z = 9;
+  window.addEventListener('resize', () => onResize(canvas, renderer, camera));
+
+  // Ions (larger, slower)
+  const ION_N = 20;
+  const ionGeo = new THREE.SphereGeometry(0.22, 12, 12);
+  const ionMat = new THREE.MeshPhongMaterial({ color: 0xff7b00, emissive: 0xc04400, shininess: 200 });
+  const ions = [];
+  for (let i = 0; i < ION_N; i++) {
+    const m = new THREE.Mesh(ionGeo, ionMat);
+    const r = 1 + Math.random() * 2.5;
+    const phi = Math.random() * Math.PI * 2;
+    const theta = Math.acos(2 * Math.random() - 1);
+    m.position.set(
+      r * Math.sin(theta) * Math.cos(phi),
+      r * Math.sin(theta) * Math.sin(phi),
+      r * Math.cos(theta)
+    );
+    const speed = 0.01 + Math.random() * 0.015;
+    const vel = new THREE.Vector3((Math.random()-0.5)*speed, (Math.random()-0.5)*speed, (Math.random()-0.5)*speed);
+    ions.push({ mesh: m, vel, phase: Math.random() * Math.PI * 2 });
+    scene.add(m);
+  }
+
+  // Electrons (tiny, very fast, blue-white)
+  const EL_N = 60;
+  const elGeo = new THREE.SphereGeometry(0.06, 6, 6);
+  const elMat = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0xff8800, shininess: 500 });
+  const electrons = [];
+  for (let i = 0; i < EL_N; i++) {
+    const m = new THREE.Mesh(elGeo, elMat);
+    const r = Math.random() * 3.5;
+    const phi = Math.random() * Math.PI * 2;
+    const theta = Math.acos(2 * Math.random() - 1);
+    m.position.set(
+      r * Math.sin(theta) * Math.cos(phi),
+      r * Math.sin(theta) * Math.sin(phi),
+      r * Math.cos(theta)
+    );
+    const speed = 0.08 + Math.random() * 0.1;
+    const vel = new THREE.Vector3((Math.random()-0.5)*speed, (Math.random()-0.5)*speed, (Math.random()-0.5)*speed);
+    electrons.push({ mesh: m, vel, phase: Math.random() * Math.PI * 2 });
+    scene.add(m);
+  }
+
+  // Plasma field / glow – particles
+  const sparkGeo = new THREE.BufferGeometry();
+  const sparkCount = 300;
+  const positions = new Float32Array(sparkCount * 3);
+  for (let i = 0; i < sparkCount; i++) {
+    const r = Math.random() * 4;
+    const phi = Math.random() * Math.PI * 2;
+    const theta = Math.acos(2 * Math.random() - 1);
+    positions[i*3]   = r * Math.sin(theta) * Math.cos(phi);
+    positions[i*3+1] = r * Math.sin(theta) * Math.sin(phi);
+    positions[i*3+2] = r * Math.cos(theta);
+  }
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const sparkMat = new THREE.PointsMaterial({ color: 0xff9933, size: 0.05, transparent: true, opacity: 0.35 });
+  scene.add(new THREE.Points(sparkGeo, sparkMat));
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0x221100, 0.5));
+  const pL = new THREE.PointLight(0xff6600, 5, 20);
+  pL.position.set(0, 0, 0);
+  scene.add(pL);
+  const pL2 = new THREE.PointLight(0xffaa00, 3, 15);
+  pL2.position.set(3, 2, 2);
+  scene.add(pL2);
+
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    t += 0.01;
+
+    // pulsating center light
+    pL.intensity = 4 + Math.sin(t * 5) * 2;
+
+    const BOUND = 3.8;
+    ions.forEach(p => {
+      p.mesh.position.add(p.vel);
+      const s = Math.sin(t * 2 + p.phase) * 0.05;
+      p.mesh.scale.setScalar(1 + s);
+      if (p.mesh.position.length() > BOUND) {
+        p.mesh.position.normalize().multiplyScalar(BOUND * 0.98);
+        const n = p.mesh.position.clone().normalize();
+        p.vel.reflect(n);
+      }
+    });
+
+    electrons.forEach(p => {
+      p.mesh.position.add(p.vel);
+      if (p.mesh.position.length() > BOUND + 0.2) {
+        p.mesh.position.normalize().multiplyScalar(BOUND * 0.98);
+        const n = p.mesh.position.clone().normalize();
+        p.vel.reflect(n);
+        p.vel.x += (Math.random()-0.5) * 0.03;
+        p.vel.y += (Math.random()-0.5) * 0.03;
+        p.vel.z += (Math.random()-0.5) * 0.03;
+        p.vel.clampLength(0.05, 0.18);
+      }
+    });
+
+    // rotate spark cloud
+    sparkGeo.attributes.position.array.forEach((_, i) => {});
+    scene.rotation.y += 0.005;
+    scene.rotation.z = Math.sin(t * 0.3) * 0.1;
+
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>
